@@ -1,0 +1,12 @@
+**
+!requirements-dev.txt
+!Dockerfile
+!requirements-local.txt
+!requirements-control.txt
+!requirements-aws.txt
+!infra/
+infra/**
+!infra/image/
+!infra/image/**
+!flight_api/
+!flight_api/**

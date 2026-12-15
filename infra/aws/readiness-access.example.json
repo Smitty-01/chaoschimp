@@ -1,0 +1,27 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReviewAccountPlanAndBudgets",
+      "Effect": "Allow",
+      "Action": [
+        "freetier:GetAccountPlanState",
+        "freetier:GetFreeTierUsage",
+        "budgets:ViewBudget"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReviewMumbaiQuotaAndCertificates",
+      "Effect": "Allow",
+      "Action": [
+        "servicequotas:GetServiceQuota",
+        "acm:ListCertificates"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {"aws:RequestedRegion": "ap-south-1"}
+      }
+    }
+  ]
+}

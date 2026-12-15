@@ -1,0 +1,61 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Create one ResilienceLab Terraform role for initial Mumbai plan review. No deployment permissions.",
+  "Resources": {
+    "TerraformRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "RoleName": "resiliencelab-terraform",
+        "MaxSessionDuration": 3600,
+        "Description": "ResilienceLab Terraform - initial sandbox plan review",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:user/sanji"
+                }
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "MumbaiInitialPlan",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "ReadFlightImage",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ec2:DescribeImages"
+                  ],
+                  "Resource": "*",
+                  "Condition": {
+                    "StringEquals": {
+                      "aws:RequestedRegion": "ap-south-1"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "RoleArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "TerraformRole",
+          "Arn"
+        ]
+      }
+    }
+  }
+}

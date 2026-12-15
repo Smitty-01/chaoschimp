@@ -1,0 +1,97 @@
+#!/usr/bin/python3.12
+"""One-shot cloud-init installer. The next boot checks the service before shutdown."""
+import hashlib
+import io
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from urllib.request import urlopen
+
+SHA = "${sha}"
+URL = "https://${bucket}.s3.ap-south-1.amazonaws.com/flight.tar.gz"
+APP = Path("/opt/flight")
+UNITS = Path("/etc/systemd/system")
+CHECK = "resiliencelab-check.service"
+SCRIPT = Path("/usr/local/sbin/resiliencelab-check")
+SERVICE = "resiliencelab.service"
+
+
+def run(*args):
+    subprocess.run(args, check=True, timeout=60)
+
+
+def unpack(data, path):
+    if hashlib.sha256(data).hexdigest() != SHA:
+        raise ValueError("Bundle digest mismatch")
+    path.mkdir(exist_ok=False)
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+        archive.extractall(path, filter="data")
+
+
+def install():
+    with urlopen(URL, timeout=30) as response:
+        unpack(response.read(32 * 1024 * 1024), APP)
+    shutil.copyfile(APP / SERVICE, UNITS / SERVICE)
+    shutil.copyfile(__file__, SCRIPT)
+    (UNITS / CHECK).write_text(f"""[Unit]
+Description=One-time image validation
+After=cloud-final.service {SERVICE}
+Wants={SERVICE}
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3.12 {SCRIPT} verify
+TimeoutStartSec=180
+[Install]
+WantedBy=cloud-init.target
+""")
+    run("systemctl", "daemon-reload")
+    run("systemctl", "enable", SERVICE, CHECK)
+    run("shutdown", "-r", "+1")
+
+
+def probe():
+    def get(path):
+        with urlopen("http://127.0.0.1:8000/" + path, timeout=2) as response:
+            return json.load(response)
+    return (get("health/ready")["status"] == "ready"
+            and get("flights?origin=BOM&destination=DEL") == {"flights": [
+                {"id":"LAB101","origin":"BOM","destination":"DEL","available_seats":42}]}
+            and get("flights?origin=DEL&destination=BOM") == {"flights":[]})
+
+
+def verify():
+    for _ in range(20):
+        try:
+            if probe():
+                break
+        except OSError:
+            pass
+        time.sleep(1)
+    else:
+        raise RuntimeError("Post-reboot checks failed")
+    run("systemctl", "disable", CHECK)
+    (UNITS / CHECK).unlink()
+    SCRIPT.unlink()
+    run("cloud-init", "clean", "--logs", "--machine-id")
+    for key in Path("/etc/ssh").glob("ssh_host_*key*"):
+        key.unlink()
+    with open("/dev/console", "w") as log:
+        print("RESILIENCELAB_IMAGE_OK " + SHA, file=log)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["verify"]:
+        try:
+            verify()
+        finally:
+            run("systemctl", "--no-block", "poweroff")
+    else:
+        try:
+            install()
+        except Exception:
+            run("systemctl", "--no-block", "poweroff")
+            raise

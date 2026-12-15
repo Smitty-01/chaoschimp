@@ -1,0 +1,11 @@
+{
+  "account": "123456789012",
+  "region": "ap-south-1",
+  "group": "resiliencelab-sandbox",
+  "ami_id": "ami-0123456789abcdef0",
+  "load_balancer": "arn:aws:elasticloadbalancing:ap-south-1:123456789012:loadbalancer/app/resiliencelab-sandbox/0123456789abcdef",
+  "target_group": "arn:aws:elasticloadbalancing:ap-south-1:123456789012:targetgroup/resiliencelab-sandbox/0123456789abcdef",
+  "alarm": "arn:aws:cloudwatch:ap-south-1:123456789012:alarm:resiliencelab-sandbox-no-healthy-target",
+  "template": null,
+  "fis_role": null
+}
